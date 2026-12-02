@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -103,7 +105,57 @@ func buildDisplayJobs(jobs []job) []uiJob {
 		}
 		rows[idx] = row
 	}
+	for _, j := range jobs {
+		idx := byKey[j.Stage+"\x00"+j.Name]
+		if j.ID == rows[idx].Current.ID || !isAttempt(j) {
+			continue
+		}
+		rows[idx].Attempts = append(rows[idx].Attempts, j)
+	}
+	for i := range rows {
+		if len(rows[i].Attempts) == 0 {
+			continue
+		}
+		older := rows[i].Attempts
+		sort.SliceStable(older, func(a, b int) bool { return older[a].ID > older[b].ID })
+		rows[i].Attempts = append([]job{rows[i].Current}, older...)
+	}
 	return rows
+}
+
+func isAttempt(j job) bool {
+	return !(j.Status == "manual" && !jobHasRun(j)) && j.Status != "created"
+}
+
+// attemptRow returns the row as it looks when attempt idx (0 = newest) is
+// selected. Older attempts are shown as plain jobs.
+func attemptRow(row uiJob, idx int) uiJob {
+	if idx <= 0 || idx >= len(row.Attempts) {
+		return row
+	}
+	return uiJob{Current: row.Attempts[idx], Attempts: row.Attempts}
+}
+
+func renderAttemptHeader(row uiJob, idx int) string {
+	n := len(row.Attempts)
+	if n < 2 {
+		return ""
+	}
+	idx = min(max(idx, 0), n-1)
+	newer, older := dimStyle, dimStyle
+	if idx > 0 {
+		newer = cyanStyle.Bold(true)
+	}
+	if idx < n-1 {
+		older = cyanStyle.Bold(true)
+	}
+	label := fmt.Sprintf("run %d/%d", n-idx, n)
+	if idx == 0 {
+		label += " latest"
+	} else {
+		label += " older"
+	}
+	return newer.Render("‹") + " " + metaStyle.Render(label) + " " + older.Render("›")
 }
 
 func betterPrevious(existing *job, candidate job) *job {

@@ -312,8 +312,14 @@ func (m model) handleDetailKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "pgup":
 		return m.scrollPage(-1), nil
 	case "right":
+		if m.selectedRowHasAttempts() {
+			return m.shiftAttempt(1)
+		}
 		return m.scrollHorizontal(1), nil
 	case "left":
+		if m.selectedRowHasAttempts() {
+			return m.shiftAttempt(-1)
+		}
 		return m.scrollHorizontal(-1), nil
 	case "s":
 		return m.splitActiveLogPane(logSplitHorizontal), tea.ClearScreen
@@ -398,7 +404,7 @@ func (m model) handleDetailKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.message = "no jobs loaded"
 			return m, nil
 		}
-		job := logTarget(m.detail.DisplayJobs[m.jobsCursor])
+		job := logTarget(m.viewRow(m.detail.DisplayJobs[m.jobsCursor]))
 		return m.openLogs(job, modeDetail)
 	case "C":
 		if m.detail == nil || len(m.detail.DisplayJobs) == 0 {
@@ -492,6 +498,9 @@ func (m model) openSelectedJobURL() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	j := m.detail.DisplayJobs[m.jobsCursor].Current
+	if m.mode == modeDetail {
+		j = m.viewRow(m.detail.DisplayJobs[m.jobsCursor]).Current
+	}
 	if strings.TrimSpace(j.WebURL) == "" {
 		m.message = fmt.Sprintf("no web URL available for %s", j.Name)
 		return m, nil

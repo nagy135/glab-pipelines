@@ -704,7 +704,8 @@ func (m model) renderDetailPane(pane logPane, active bool, width, height int) st
 	fmt.Fprintf(&b, "%s %d/%d\n", dimStyle.Render("jobs succeeded:"), succeeded, len(detail.DisplayJobs))
 	now := time.Now()
 	for i := range detail.DisplayJobs {
-		row := detail.DisplayJobs[i]
+		attemptIdx := m.attemptIndex(detail.DisplayJobs[i])
+		row := attemptRow(detail.DisplayJobs[i], attemptIdx)
 		j := row.Current
 		progress := renderJobProgress(j, m.jobDurations[j.Name].Average, now, max(1, width-6))
 		lastRun := renderJobLastRun(row, now)
@@ -719,6 +720,9 @@ func (m model) renderDetailPane(pane logPane, active bool, width, height int) st
 			if progress != "" {
 				line += "\n" + truncate(progress, max(1, width-6))
 			}
+			if header := renderAttemptHeader(row, attemptIdx); header != "" {
+				line = header + "\n" + line
+			}
 			b.WriteString(jobRowCard(line, max(5, width), true) + "\n")
 		} else {
 			details := renderCombinedStatus(row) + "  " + truncate(j.Stage, 16)
@@ -730,6 +734,9 @@ func (m model) renderDetailPane(pane logPane, active bool, width, height int) st
 			}
 			if progress != "" {
 				line += "\n" + truncate(progress, max(1, width-6))
+			}
+			if header := renderAttemptHeader(row, attemptIdx); header != "" {
+				line = header + "\n" + line
 			}
 			b.WriteString(jobRowCard(line, max(5, width), false) + "\n")
 		}

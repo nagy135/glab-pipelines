@@ -233,7 +233,7 @@ func (m model) viewDetail() string {
 		inlineHint = "hide inline"
 	}
 	b.WriteString(m.headerLine(title) + "\n")
-	b.WriteString(m.headerLine(hintBar(keyHint("j/k", "jobs"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", "h-scroll"), keyHint("w", "wrap"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"), keyHint("x", "close"), keyHint("o", "only"), keyHint("t", "theme"), keyHint("b", "border"), keyHint("l", "logs"), keyHint("C", "code"), keyHint("u", "web"), keyHint("L", inlineHint), keyHint("S", startHint), keyHint("c", cancelHint), keyHint("r", "refresh"), keyHint("R", "interval"), keyHint("q", "close"), keyHint("esc", "back"))) + "\n")
+	b.WriteString(m.headerLine(hintBar(keyHint("j/k", "jobs"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", m.detailArrowHint()), keyHint("w", "wrap"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"), keyHint("x", "close"), keyHint("o", "only"), keyHint("t", "theme"), keyHint("b", "border"), keyHint("l", "logs"), keyHint("C", "code"), keyHint("u", "web"), keyHint("L", inlineHint), keyHint("S", startHint), keyHint("c", cancelHint), keyHint("r", "refresh"), keyHint("R", "interval"), keyHint("q", "close"), keyHint("esc", "back"))) + "\n")
 	if len(m.logPanes) > 1 {
 		b.WriteString(m.viewLogSplits())
 		return b.String()
@@ -266,11 +266,13 @@ func (m model) viewDetail() string {
 	now := time.Now()
 	for _, stage := range stages {
 		body.WriteString(blueStyle.Bold(true).Render(stage) + "\n")
-		for i, row := range m.detail.DisplayJobs {
-			j := row.Current
-			if j.Stage != stage {
+		for i, rawRow := range m.detail.DisplayJobs {
+			if rawRow.Current.Stage != stage {
 				continue
 			}
+			attemptIdx := m.attemptIndex(rawRow)
+			row := attemptRow(rawRow, attemptIdx)
+			j := row.Current
 			allow := ""
 			if j.Status == "failed" && j.AllowFailure {
 				allow = dimStyle.Render(" (allowed to fail)")
@@ -286,6 +288,9 @@ func (m model) viewDetail() string {
 				if progress != "" {
 					line += "\n" + truncate(progress, max(1, m.width-10))
 				}
+				if header := renderAttemptHeader(row, attemptIdx); header != "" {
+					line = header + "\n" + line
+				}
 				body.WriteString(jobRowCard(line, max(8, m.width-4), true) + "\n")
 			} else {
 				name := lipgloss.NewStyle().Width(34).Render(cyanStyle.Bold(true).Render(truncate(j.Name, 32)))
@@ -295,6 +300,9 @@ func (m model) viewDetail() string {
 				}
 				if progress != "" {
 					line += "\n" + truncate(progress, max(1, m.width-10))
+				}
+				if header := renderAttemptHeader(row, attemptIdx); header != "" {
+					line = header + "\n" + line
 				}
 				body.WriteString(jobRowCard(line, max(8, m.width-4), false) + "\n")
 			}

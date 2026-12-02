@@ -127,13 +127,13 @@ Pipeline list:
 
 Pipeline detail:
 
-- `j`/`k` or arrow keys: move jobs
+- `j`/`k` or `up`/`down`: move jobs
 - `p`: open jobs list
 - `s`: split horizontally
 - `v`: split vertically
 - `ctrl+h`/`ctrl+j`/`ctrl+k`/`ctrl+l`: focus split left/down/up/right
 - `ctrl+n`/`ctrl+p`/`ctrl+f`/`ctrl+b`: scroll down/up/right/left
-- `left`/`right`: scroll overflowing pane content horizontally
+- `left`/`right`: switch between runs of a retried job (newest first, `right` goes to older runs); on jobs with a single run, scroll horizontally
 - `w`: toggle wrapping in the focused pane
 - `x`: close focused split
 - `o`: close all other splits
@@ -141,7 +141,7 @@ Pipeline detail:
 - `b`: cycle active border style
 - `S`: start or retry selected job when available
 - `c`: cancel selected job when available
-- `l`: open logs for the selected job in the focused split
+- `l`: open logs for the selected job (or the run picked with `left`/`right`) in the focused split
 - `C`: open the resolved code for the selected job in the focused split
 - `u`: open the selected job on GitLab or GitHub
 - `L`: toggle the latest five log lines below running and failed jobs in the focused pane (shown by default)

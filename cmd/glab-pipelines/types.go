@@ -76,6 +76,10 @@ type job struct {
 type uiJob struct {
 	Current  job
 	Previous *job
+	// Attempts lists every run of this job in the pipeline, newest first.
+	// Attempts[0] is Current; it is empty or has one entry when the job never
+	// ran more than once.
+	Attempts []job
 }
 
 type detail struct {
@@ -194,6 +198,7 @@ type model struct {
 	inlineLogRequests map[int64]int
 	inlineLogsLoading map[int64]bool
 	inlineLogPollID   int
+	jobAttempts       map[int64]int64
 	logPanes          []logPane
 	activeLogPane     int
 	nextLogPaneID     int

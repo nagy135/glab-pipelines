@@ -141,7 +141,7 @@ func (m model) requestInlineLogs(rows []uiJob) (model, tea.Cmd) {
 	}
 	var cmds []tea.Cmd
 	for _, row := range rows {
-		j := row.Current
+		j := m.viewRow(row).Current
 		if !supportsInlineLogs(j) || m.inlineLogsLoading[j.ID] {
 			continue
 		}
