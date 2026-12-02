@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -281,8 +283,8 @@ func schemeStylePalette(bg, fg, red, yellow, green, cyan, blue, magenta string) 
 	accent := lipgloss.Color(blue)
 	secondary := lipgloss.Color(magenta)
 	return stylePalette{
-		dim:               foreground,
-		muted:             foreground,
+		dim:               blendColor(bg, fg, dimForegroundShare),
+		muted:             blendColor(bg, fg, mutedForegroundShare),
 		cyan:              info,
 		green:             success,
 		yellow:            warning,
@@ -309,6 +311,44 @@ func schemeStylePalette(bg, fg, red, yellow, green, cyan, blue, magenta string) 
 		paneBorderLoading: warning,
 		paneBorderActive:  info,
 	}
+}
+
+// How much of the foreground color dim and muted text keep when blended
+// toward the background. Blending keeps the theme's hue and works for light
+// themes too, where it darkens nothing and lightens toward the background.
+const (
+	dimForegroundShare   = 0.4
+	mutedForegroundShare = 0.7
+)
+
+// blendColor mixes two #rrggbb colors, taking share of to and the rest of
+// from. It returns to unchanged when either color is not in that form.
+func blendColor(from, to string, share float64) lipgloss.Color {
+	a, okA := parseHexColor(from)
+	b, okB := parseHexColor(to)
+	if !okA || !okB {
+		return lipgloss.Color(to)
+	}
+	var mixed [3]int
+	for i := range mixed {
+		mixed[i] = int(math.Round(float64(a[i]) + (float64(b[i])-float64(a[i]))*share))
+	}
+	return lipgloss.Color(fmt.Sprintf("#%02x%02x%02x", mixed[0], mixed[1], mixed[2]))
+}
+
+func parseHexColor(value string) ([3]int, bool) {
+	var rgb [3]int
+	if len(value) != 7 || value[0] != '#' {
+		return rgb, false
+	}
+	for i := range rgb {
+		n, err := strconv.ParseUint(value[1+2*i:3+2*i], 16, 8)
+		if err != nil {
+			return rgb, false
+		}
+		rgb[i] = int(n)
+	}
+	return rgb, true
 }
 
 func applyStylePalette(p stylePalette) {
