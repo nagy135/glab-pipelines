@@ -55,3 +55,38 @@ func TestTimeAgo(t *testing.T) {
 		})
 	}
 }
+
+func TestSanitizeLogTextKeepsOnlyColorSequences(t *testing.T) {
+	for _, tt := range []struct {
+		name, in, want string
+	}{
+		{"plain", "hello\nworld\n", "hello\nworld\n"},
+		{"color with reset", "\x1b[32m✓\x1b[39m ok\n", "\x1b[32m✓\x1b[39m ok\x1b[0m\n"},
+		{"ends with reset", "\x1b[31;1mERROR\x1b[0;m\n", "\x1b[31;1mERROR\x1b[0;m\n"},
+		{"unterminated last line", "\x1b[2mdim", "\x1b[2mdim\x1b[0m"},
+		{"erase line dropped", "\x1b[0Ksection_start:1:step\n", "section_start:1:step\n"},
+		{"cursor movement dropped", "a\x1b[2Ab\x1b[?25lc\n", "abc\n"},
+		{"osc title dropped", "\x1b]0;title\x07x\n", "x\n"},
+		{"osc st dropped", "\x1b]8;;http://e.test\x1b\\link\n", "link\n"},
+		{"control chars dropped", "a\rb\x07c\td\n", "abc\td\n"},
+		{"lone escape", "x\x1b", "x"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := sanitizeLogText(tt.in); got != tt.want {
+				t.Fatalf("sanitizeLogText(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLogSearchMatchesPlainTextOfColoredLogs(t *testing.T) {
+	logs := "\x1b[32m✓\x1b[39m pass\n\x1b[41m FAIL \x1b[49m spec.ts\x1b[0m"
+	matches := findLogSearchMatches(logs, "fail")
+	if len(matches) != 1 || matches[0].Line != 1 {
+		t.Fatalf("matches = %+v, want one on line 1", matches)
+	}
+	rendered := ansi.Strip(renderLogContentFor(logs, matches, 0))
+	if rendered != "✓ pass\n FAIL  spec.ts" {
+		t.Fatalf("rendered = %q", rendered)
+	}
+}

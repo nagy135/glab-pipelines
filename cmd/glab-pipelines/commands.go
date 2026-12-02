@@ -34,7 +34,7 @@ func fetchLogsCmd(provider ciProvider, repo string, j job, requestID, pollID int
 		if statusErr == nil {
 			updatedPtr = &updated
 		}
-		return logsMsg{jobID: j.ID, requestID: requestID, pollID: pollID, logs: sanitizeTerminalText(string(out)), job: updatedPtr, err: err, statusErr: statusErr}
+		return logsMsg{jobID: j.ID, requestID: requestID, pollID: pollID, logs: formatLogTimestamps(sanitizeLogText(string(out))), job: updatedPtr, err: err, statusErr: statusErr}
 	}
 }
 
@@ -63,7 +63,7 @@ func fetchInlineLogCmd(provider ciProvider, repo string, j job, requestID, pollI
 			requestID: requestID,
 			pollID:    pollID,
 			status:    j.Status,
-			lines:     latestLogLines(sanitizeTerminalText(string(out)), inlineLogLineCount),
+			lines:     latestLogLines(formatLogTimestamps(sanitizeTerminalText(string(out))), inlineLogLineCount),
 			err:       err,
 		}
 	}

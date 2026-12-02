@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -164,4 +165,94 @@ func sanitizeTerminalText(value string) string {
 		}
 		return r
 	}, value)
+}
+
+// sanitizeLogText is sanitizeTerminalText for job logs, except that it keeps
+// SGR color and style sequences (ESC [ ... m). Every other escape sequence and
+// control character is removed. Each line that contains a color sequence ends
+// with a reset so styles never leak into the next line or the UI around it.
+func sanitizeLogText(value string) string {
+	var b strings.Builder
+	b.Grow(len(value))
+	lineHasSGR := false
+	for i := 0; i < len(value); {
+		c := value[i]
+		if c == 0x1b {
+			end, keep := scanEscapeSequence(value, i)
+			if keep {
+				b.WriteString(value[i:end])
+				lineHasSGR = !isSGRReset(value[i:end])
+			}
+			i = end
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(value[i:])
+		i += size
+		if r == '\n' {
+			if lineHasSGR {
+				b.WriteString(ansiReset)
+				lineHasSGR = false
+			}
+			b.WriteRune(r)
+			continue
+		}
+		if r == '\t' || !unicode.IsControl(r) {
+			b.WriteRune(r)
+		}
+	}
+	if lineHasSGR {
+		b.WriteString(ansiReset)
+	}
+	return b.String()
+}
+
+const ansiReset = "\x1b[0m"
+
+func isSGRReset(seq string) bool {
+	params := strings.Trim(seq[2:len(seq)-1], "0;")
+	return params == ""
+}
+
+// scanEscapeSequence returns the end of the escape sequence starting at
+// value[start] (an ESC byte) and whether it is an SGR sequence worth keeping.
+func scanEscapeSequence(value string, start int) (int, bool) {
+	i := start + 1
+	if i >= len(value) {
+		return i, false
+	}
+	switch value[i] {
+	case '[':
+		i++
+		paramsOnly := true
+		for i < len(value) {
+			c := value[i]
+			switch {
+			case c >= 0x40 && c <= 0x7e:
+				return i + 1, paramsOnly && c == 'm'
+			case (c >= '0' && c <= '9') || c == ';' || c == ':':
+			case c >= 0x20 && c <= 0x3f:
+				paramsOnly = false
+			default:
+				// Malformed sequence: drop the introducer and keep scanning
+				// the rest as text.
+				return i, false
+			}
+			i++
+		}
+		return i, false
+	case ']', 'P', 'X', '^', '_':
+		// OSC, DCS, SOS, PM and APC strings end with BEL or ST (ESC \).
+		for i++; i < len(value); i++ {
+			if value[i] == 0x07 {
+				return i + 1, false
+			}
+			if value[i] == 0x1b && i+1 < len(value) && value[i+1] == '\\' {
+				return i + 2, false
+			}
+		}
+		return i, false
+	default:
+		_, size := utf8.DecodeRuneInString(value[i:])
+		return i + size, false
+	}
 }

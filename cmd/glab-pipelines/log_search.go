@@ -108,7 +108,9 @@ func findLogSearchMatches(logs, query string) []logSearchMatch {
 	lines := strings.Split(logs, "\n")
 	matches := make([]logSearchMatch, 0)
 	for i, line := range lines {
-		lineLower, offsets := foldCaseWithOffsets(line)
+		// Logs may carry color sequences; match offsets refer to the plain
+		// text, which is what renderLogContentFor highlights.
+		lineLower, offsets := foldCaseWithOffsets(ansi.Strip(line))
 		for offset := 0; offset <= len(lineLower); {
 			idx := strings.Index(lineLower[offset:], query)
 			if idx < 0 {
@@ -241,18 +243,22 @@ func (m model) logSearchMatchOffset(line int) int {
 }
 
 func renderLogContentFor(logs string, matches []logSearchMatch, index int) string {
-	if index < 0 || index >= len(matches) {
-		return logs
-	}
-	match := matches[index]
 	lines := strings.Split(logs, "\n")
-	if match.Line < 0 || match.Line >= len(lines) {
-		return logs
+	hit := -1
+	if index >= 0 && index < len(matches) {
+		match := matches[index]
+		if match.Line >= 0 && match.Line < len(lines) {
+			line := ansi.Strip(lines[match.Line])
+			if match.Start >= 0 && match.End <= len(line) && match.Start < match.End {
+				hit = match.Line
+				prefix := line[:match.Start]
+				if n := formattedLogTimestampLen(line); n > 0 && match.Start >= n {
+					prefix = dimStyle.Render(line[:n]) + line[n:match.Start]
+				}
+				lines[hit] = prefix + searchHitStyle.Render(line[match.Start:match.End]) + line[match.End:]
+			}
+		}
 	}
-	line := lines[match.Line]
-	if match.Start < 0 || match.End > len(line) || match.Start >= match.End {
-		return logs
-	}
-	lines[match.Line] = line[:match.Start] + searchHitStyle.Render(line[match.Start:match.End]) + line[match.End:]
+	dimLogTimestamps(lines, hit)
 	return strings.Join(lines, "\n")
 }
