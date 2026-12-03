@@ -117,6 +117,88 @@ func (m model) headerLine(line string) string {
 	return line + strings.Repeat(" ", m.width-width)
 }
 
+func (m model) topKeyBar() string {
+	hints := m.topKeyHints()
+	if len(hints) == 0 {
+		return ""
+	}
+	hints = append([]string{keyHint("W", "wrap keys")}, hints...)
+	if !m.wrapKeybindings || m.width <= 0 {
+		return m.headerLine(hintBar(hints...))
+	}
+
+	var bar strings.Builder
+	rowWidth := 0
+	for _, hint := range hints {
+		width := ansi.StringWidth(hint)
+		if rowWidth > 0 {
+			if rowWidth+1+width > m.width {
+				bar.WriteByte('\n')
+				rowWidth = 0
+			} else {
+				bar.WriteByte(' ')
+				rowWidth++
+			}
+		}
+		if width > m.width {
+			hint = ansi.Hardwrap(hint, m.width, true)
+			width = ansi.StringWidth(hint[strings.LastIndexByte(hint, '\n')+1:])
+		}
+		bar.WriteString(hint)
+		rowWidth += width
+	}
+	return bar.String()
+}
+
+func (m model) topKeyHints() []string {
+	switch m.mode {
+	case modePipelines:
+		return []string{
+			keyHint("j/k", "move"), keyHint("ctrl+npfb", "scroll"),
+			keyHint("left/right", "h-scroll"), keyHint("w", "wrap"), keyHint("enter", "details"),
+			keyHint("c", "cancel"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"),
+			keyHint("x", "close"), keyHint("o", "only"),
+			keyHint("t", "theme"), keyHint("b", "border"), keyHint("r", "refresh"),
+			keyHint("R", "interval"), keyHint("L", "limit"), keyHint("q", "close/quit"),
+		}
+	case modeDetail:
+		startHint, cancelHint := m.jobActionHints()
+		inlineHint := "show inline"
+		if m.showInlineLogs {
+			inlineHint = "hide inline"
+		}
+		return []string{
+			keyHint("j/k", "jobs"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", m.detailArrowHint()),
+			keyHint("w", "wrap"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"),
+			keyHint("x", "close"), keyHint("o", "only"),
+			keyHint("t", "theme"), keyHint("b", "border"), keyHint("l", "logs"), keyHint("C", "code"),
+			keyHint("u", "web"), keyHint("L", inlineHint), keyHint("S", startHint), keyHint("c", cancelHint),
+			keyHint("r", "refresh"), keyHint("R", "interval"), keyHint("q", "close"), keyHint("esc", "back"),
+		}
+	case modeJobs:
+		startHint, cancelHint := m.jobActionHints()
+		return []string{
+			keyHint("j/k", "move"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", "h-scroll"),
+			keyHint("w", "wrap"), keyHint("s", startHint), keyHint("c", cancelHint), keyHint("l", "logs"),
+			keyHint("C", "code"), keyHint("u", "web"), keyHint("t", "theme"), keyHint("b", "border"),
+			keyHint("r", "refresh"), keyHint("R", "interval"), keyHint("q", "back"),
+		}
+	case modeLogs, modeCode:
+		nextHint := keyHint("n/N", "match")
+		if m.mode == modeLogs && !m.logSearchActive {
+			nextHint = keyHint("n", "next job")
+		}
+		return []string{
+			keyHint("j/k", "scroll"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", "h-scroll"),
+			keyHint("w", "wrap"), keyHint("#", "lines"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"),
+			keyHint("x", "close"), keyHint("o", "only"),
+			keyHint("/", "search"), keyHint("t", "theme"), keyHint("b", "border"), nextHint,
+			keyHint("r", "reload"), keyHint("q", "close"), keyHint("esc", "back"),
+		}
+	}
+	return nil
+}
+
 func (m model) viewTheme() string {
 	width := m.width
 	if width <= 0 {
@@ -184,7 +266,7 @@ func (m model) viewPipelines() string {
 	if m.repo != "" {
 		b.WriteString(m.headerLine(metaPill("repo", m.repo)) + "\n")
 	}
-	b.WriteString(m.headerLine(hintBar(keyHint("j/k", "move"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", "h-scroll"), keyHint("w", "wrap"), keyHint("enter", "details"), keyHint("c", "cancel"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"), keyHint("x", "close"), keyHint("o", "only"), keyHint("t", "theme"), keyHint("b", "border"), keyHint("r", "refresh"), keyHint("R", "interval"), keyHint("L", "limit"), keyHint("q", "close/quit"))) + "\n")
+	b.WriteString(m.topKeyBar() + "\n")
 	if len(m.logPanes) > 1 {
 		b.WriteString(m.viewLogSplits())
 		return b.String()
@@ -225,15 +307,12 @@ func (m model) viewPipelines() string {
 
 func (m model) viewDetail() string {
 	var b strings.Builder
-	startHint, cancelHint := m.jobActionHints()
 	title := breadcrumbs("Pipelines", fmt.Sprintf("Pipeline #%d", m.detailID)) + " " + metaPill("refresh", m.refresh.String())
-	inlineHint := "show inline"
 	if m.showInlineLogs {
 		title += " " + metaPill("inline logs", "on")
-		inlineHint = "hide inline"
 	}
 	b.WriteString(m.headerLine(title) + "\n")
-	b.WriteString(m.headerLine(hintBar(keyHint("j/k", "jobs"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", m.detailArrowHint()), keyHint("w", "wrap"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"), keyHint("x", "close"), keyHint("o", "only"), keyHint("t", "theme"), keyHint("b", "border"), keyHint("l", "logs"), keyHint("C", "code"), keyHint("u", "web"), keyHint("L", inlineHint), keyHint("S", startHint), keyHint("c", cancelHint), keyHint("r", "refresh"), keyHint("R", "interval"), keyHint("q", "close"), keyHint("esc", "back"))) + "\n")
+	b.WriteString(m.topKeyBar() + "\n")
 	if len(m.logPanes) > 1 {
 		b.WriteString(m.viewLogSplits())
 		return b.String()
@@ -342,9 +421,8 @@ func (m model) renderInlineLogLines(j job, width int, show bool) string {
 
 func (m model) viewJobs() string {
 	var b strings.Builder
-	startHint, cancelHint := m.jobActionHints()
 	b.WriteString(m.headerLine(breadcrumbs("Pipelines", fmt.Sprintf("Pipeline #%d", m.detailID), "Jobs")) + "\n")
-	b.WriteString(m.headerLine(hintBar(keyHint("j/k", "move"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", "h-scroll"), keyHint("w", "wrap"), keyHint("s", startHint), keyHint("c", cancelHint), keyHint("l", "logs"), keyHint("C", "code"), keyHint("u", "web"), keyHint("t", "theme"), keyHint("b", "border"), keyHint("r", "refresh"), keyHint("R", "interval"), keyHint("q", "back"))) + "\n")
+	b.WriteString(m.topKeyBar() + "\n")
 	var body strings.Builder
 	if m.message != "" {
 		body.WriteString(yellowStyle.Render(m.message) + "\n")
@@ -393,11 +471,7 @@ func (m model) viewLogs() string {
 		status = m.logJob.Status
 	}
 	b.WriteString(m.headerLine(breadcrumbs("Pipelines", fmt.Sprintf("Pipeline #%d", m.detailID), "Jobs", "Logs")+" "+metaPill("job", truncate(name, 28))+" "+metaPill("status", status)+" "+metaPill("live", m.logRefresh.String())) + "\n")
-	nHint := keyHint("n", "next job")
-	if m.logSearchActive {
-		nHint = keyHint("n/N", "match")
-	}
-	b.WriteString(m.headerLine(hintBar(keyHint("j/k", "scroll"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", "h-scroll"), keyHint("w", "wrap"), keyHint("#", "lines"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"), keyHint("x", "close"), keyHint("o", "only"), keyHint("/", "search"), keyHint("t", "theme"), keyHint("b", "border"), nHint, keyHint("r", "reload"), keyHint("q", "close"), keyHint("esc", "back"))) + "\n")
+	b.WriteString(m.topKeyBar() + "\n")
 	if len(m.logPanes) > 1 {
 		b.WriteString(m.viewLogSplits())
 		return b.String()
@@ -432,7 +506,7 @@ func (m model) viewCode() string {
 		status = m.logJob.Status
 	}
 	b.WriteString(m.headerLine(breadcrumbs("Pipelines", fmt.Sprintf("Pipeline #%d", m.detailID), "Jobs", "Code")+" "+metaPill("job", truncate(name, 28))+" "+metaPill("status", status)) + "\n")
-	b.WriteString(m.headerLine(hintBar(keyHint("j/k", "scroll"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", "h-scroll"), keyHint("w", "wrap"), keyHint("#", "lines"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"), keyHint("x", "close"), keyHint("o", "only"), keyHint("/", "search"), keyHint("t", "theme"), keyHint("b", "border"), keyHint("n/N", "match"), keyHint("r", "reload"), keyHint("q", "close"), keyHint("esc", "back"))) + "\n")
+	b.WriteString(m.topKeyBar() + "\n")
 	if len(m.logPanes) > 1 {
 		b.WriteString(m.viewLogSplits())
 		return b.String()

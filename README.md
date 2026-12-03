@@ -104,6 +104,8 @@ Themes: `default`, `gruvbox-material`, `tokyo-night`, `catppuccin`, `gruvbox`, `
 
 ## Key Bindings
 
+Press `W` to toggle wrapping the top keybinding bar across multiple rows.
+
 Pipeline list:
 
 - `j`/`k` or arrow keys: move selection

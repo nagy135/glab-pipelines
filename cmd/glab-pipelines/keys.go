@@ -24,6 +24,23 @@ func (m model) handleKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if key.String() == "w" && m.mode != modeConfirm && m.mode != modeTheme && m.mode != modeRefresh && m.mode != modeLimit && !((m.mode == modeLogs || m.mode == modeCode) && m.logSearchMode) {
 		return m.toggleWrap(), tea.ClearScreen
 	}
+	if key.String() == "W" && !key.Paste {
+		switch m.mode {
+		case modePipelines, modeDetail, modeJobs:
+			m.wrapKeybindings = !m.wrapKeybindings
+			return m, tea.ClearScreen
+		case modeLogs, modeCode:
+			if !m.logSearchMode {
+				m.wrapKeybindings = !m.wrapKeybindings
+				m = m.configureLogViewport()
+				if m.logs != "" {
+					m.logsViewport.SetContent(m.renderLogContent())
+				}
+				m.logsViewport.SetYOffset(m.logsViewport.YOffset)
+				return m.saveActiveLogPane(), tea.ClearScreen
+			}
+		}
+	}
 	if key.String() == "R" && (m.mode == modePipelines || m.mode == modeDetail || m.mode == modeJobs) {
 		return m.openRefreshPicker(), tea.ClearScreen
 	}

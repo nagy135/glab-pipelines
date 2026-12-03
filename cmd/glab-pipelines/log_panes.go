@@ -491,6 +491,9 @@ func collectLogPaneRects(node *logSplitNode, x, y, width, height int) []logPaneR
 
 func (m model) logSplitAreaSize() (int, int) {
 	height := m.height - 2
+	if m.wrapKeybindings && m.width > 0 {
+		height -= strings.Count(m.topKeyBar(), "\n")
+	}
 	if m.mode == modePipelines && m.repo != "" {
 		height--
 	}

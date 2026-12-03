@@ -603,7 +603,8 @@ func (m model) configureLogViewport() model {
 		m.logsViewport.Height = height
 		return m
 	}
-	height := m.height - 5
+	_, paneHeight := m.logSplitAreaSize()
+	height := paneHeight - 3 // Two borders and the blank row above the content.
 	if m.message != "" {
 		height--
 	}

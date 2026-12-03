@@ -193,6 +193,7 @@ type model struct {
 	logSearchIndex    int
 	showInlineLogs    bool
 	wrapContent       bool
+	wrapKeybindings   bool
 	showLineNumbers   bool
 	inlineLogs        map[int64]inlineLogSnippet
 	inlineLogRequests map[int64]int

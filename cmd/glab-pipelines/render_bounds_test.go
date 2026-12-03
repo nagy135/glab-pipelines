@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -54,5 +56,56 @@ func TestFillScreenClipsFromBottomAndPreservesANSI(t *testing.T) {
 	}
 	if !strings.Contains(view, "\x1b[31m") {
 		t.Fatal("clipping removed the header's color")
+	}
+}
+
+func TestWrapTopKeybindings(t *testing.T) {
+	m := model{width: 76, height: 24, mode: modePipelines, repo: "owner/repo", message: "pipeline body"}
+	compact := m.View()
+	wantHints := strings.Fields(ansi.Strip(m.topKeyBar()))
+	toggle := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'W'}}
+	updated, _ := m.Update(toggle)
+	wrapped := updated.(model)
+	lines := strings.Split(ansi.Strip(wrapped.View()), "\n")
+	bodyRow := -1
+	for i, line := range lines {
+		if strings.Contains(line, m.message) {
+			bodyRow = i
+			break
+		}
+	}
+	// The compact body starts at row 4, below the title, repo, hints and border.
+	if bodyRow <= 4 {
+		t.Fatalf("body row = %d, want the wrapped keybindings to move it down", bodyRow)
+	}
+	hints := strings.Join(lines[2:bodyRow-1], "\n")
+	if got := strings.Fields(hints); !slices.Equal(got, wantHints) {
+		t.Fatalf("wrapped keybindings = %q, want %q", got, wantHints)
+	}
+	if wrapped.wrapContent {
+		t.Fatal("W toggled wrapping inside the pane")
+	}
+	updated, _ = wrapped.Update(toggle)
+	if updated.View() != compact {
+		t.Fatal("pressing W twice did not restore the compact view")
+	}
+}
+
+func TestWrapTopKeybindingsResizesLogViewport(t *testing.T) {
+	m := model{width: 76, height: 24, mode: modeLogs, logs: strings.Repeat("log line\n", 30)}
+	m = m.configureLogViewport()
+	m.logsViewport.SetContent(m.logs)
+	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'W'}})
+	wrapped := updated.(model)
+	_, paneHeight := wrapped.logSplitAreaSize()
+	if got := wrapped.logsViewport.Height; got >= m.logsViewport.Height || got != paneHeight-3 {
+		t.Fatalf("wrapped viewport height = %d, want pane height %d minus three rows", got, paneHeight)
+	}
+
+	searching := wrapped.beginLogSearch()
+	updated, _ = searching.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'W'}})
+	searching = updated.(model)
+	if searching.logSearchQuery != "W" || !searching.wrapKeybindings {
+		t.Fatal("W did not enter the query while searching")
 	}
 }
