@@ -18,8 +18,10 @@ func main() {
 		os.Exit(1)
 	}
 	if _, err := tea.NewProgram(m, tea.WithAltScreen(),
-		tea.WithOutput(appearanceOutput{os.Stdout}),
-		tea.WithFilter(appearanceFilter),
+		tea.WithOutput(appearanceOutput{keyboardOutput{os.Stdout}}),
+		tea.WithFilter(func(m tea.Model, msg tea.Msg) tea.Msg {
+			return extendedKeyboardFilter(m, appearanceFilter(m, msg))
+		}),
 	).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -132,10 +134,11 @@ Environment:
   GLAB_TUI_THEME=gruvbox-material color theme override; preferences save to ~/.local/share/glab-pipelines
 
 Keys:
-  Pipeline list: j/k or up/down move, ctrl+n/p/f/b scroll down/up/right/left, c cancel pipeline, s/v split, ctrl+hjkl focus, x close split, o only focused split, t theme, b border, r refresh, R refetch interval, L pipeline limit, q close/quit, Q quit app
-  Detail: j/k or up/down move jobs, ctrl+n/p/f/b scroll down/up/right/left, s/v split, ctrl+hjkl focus, x close split, o only focused split, t theme, b border, l logs in focused split, C code in focused split, L inline logs in focused split, S play/retry/rerun, c cancel, r refresh, R refetch interval, q close, esc back
+  Pipeline list: j/k or up/down move, ctrl+n/p/f/b scroll down/up/right/left, c cancel pipeline, s/v split, ctrl+hjkl focus, cmd+shift+hjkl resize, x close split, o only focused split, t theme, b border, r refresh, R refetch interval, L pipeline limit, q close/quit, Q quit app
+  Detail: j/k or up/down move jobs, ctrl+n/p/f/b scroll down/up/right/left, s/v split, ctrl+hjkl focus, cmd+shift+hjkl resize, x close split, o only focused split, t theme, b border, l logs in focused split, C code in focused split, L inline logs in focused split, S play/retry/rerun, c cancel, r refresh, R refetch interval, q close, esc back
   Jobs: j/k or up/down move, s play/retry/rerun, c cancel, l logs, C code, t theme, b border, r refresh, R refetch interval, q back
-  Logs/code: j/k or ctrl+n/p scroll vertically, left/right or ctrl+f/b scroll horizontally, pgup/pgdn page, g top, G bottom, s/v split, ctrl+hjkl focus, x close split, o only focused split, / search, t theme, b border, n/N search matches, r reload, q close, esc back`)
+  Logs/code: j/k or ctrl+n/p scroll vertically, left/right or ctrl+f/b scroll horizontally, pgup/pgdn page, g top, G bottom, s/v split, ctrl+hjkl focus, cmd+shift+hjkl resize, x close split, o only focused split, / search, t theme, b border, n/N search matches, r reload, q close, esc back
+  Resize: ctrl+shift+arrows also supported; Cmd+Shift+letters require extended keyboard reporting`)
 }
 
 func envInt(name string, fallback int) int {

@@ -142,6 +142,7 @@ type logPane struct {
 type logSplitNode struct {
 	PaneID    int
 	Direction int
+	Ratio     float64 // First child's share; zero means an equal split.
 	First     *logSplitNode
 	Second    *logSplitNode
 }

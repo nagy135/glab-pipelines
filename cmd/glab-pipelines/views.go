@@ -157,7 +157,7 @@ func (m model) topKeyHints() []string {
 			keyHint("j/k", "move"), keyHint("ctrl+npfb", "scroll"),
 			keyHint("left/right", "h-scroll"), keyHint("w", "wrap"), keyHint("enter", "details"),
 			keyHint("c", "cancel"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"),
-			keyHint("x", "close"), keyHint("o", "only"),
+			keyHint("cmd+shift+hjkl", "resize"), keyHint("x", "close"), keyHint("o", "only"),
 			keyHint("t", "theme"), keyHint("b", "border"), keyHint("r", "refresh"),
 			keyHint("R", "interval"), keyHint("L", "limit"), keyHint("q", "close/quit"),
 		}
@@ -170,7 +170,7 @@ func (m model) topKeyHints() []string {
 		return []string{
 			keyHint("j/k", "jobs"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", m.detailArrowHint()),
 			keyHint("w", "wrap"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"),
-			keyHint("x", "close"), keyHint("o", "only"),
+			keyHint("cmd+shift+hjkl", "resize"), keyHint("x", "close"), keyHint("o", "only"),
 			keyHint("t", "theme"), keyHint("b", "border"), keyHint("l", "logs"), keyHint("C", "code"),
 			keyHint("u", "web"), keyHint("L", inlineHint), keyHint("S", startHint), keyHint("c", cancelHint),
 			keyHint("r", "refresh"), keyHint("R", "interval"), keyHint("q", "close"), keyHint("esc", "back"),
@@ -191,7 +191,7 @@ func (m model) topKeyHints() []string {
 		return []string{
 			keyHint("j/k", "scroll"), keyHint("ctrl+npfb", "scroll"), keyHint("left/right", "h-scroll"),
 			keyHint("w", "wrap"), keyHint("#", "lines"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"),
-			keyHint("x", "close"), keyHint("o", "only"),
+			keyHint("cmd+shift+hjkl", "resize"), keyHint("x", "close"), keyHint("o", "only"),
 			keyHint("/", "search"), keyHint("t", "theme"), keyHint("b", "border"), nextHint,
 			keyHint("r", "reload"), keyHint("q", "close"), keyHint("esc", "back"),
 		}

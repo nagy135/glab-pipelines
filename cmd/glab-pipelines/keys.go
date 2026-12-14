@@ -9,6 +9,18 @@ import (
 )
 
 func (m model) handleKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if !key.Alt && !key.Paste && (m.mode == modePipelines || m.mode == modeDetail || m.mode == modeLogs || m.mode == modeCode) && !m.logSearchMode {
+		switch key.Type {
+		case tea.KeyCtrlShiftLeft:
+			return m.resizeActiveLogPane("h"), tea.ClearScreen
+		case tea.KeyCtrlShiftDown:
+			return m.resizeActiveLogPane("j"), tea.ClearScreen
+		case tea.KeyCtrlShiftUp:
+			return m.resizeActiveLogPane("k"), tea.ClearScreen
+		case tea.KeyCtrlShiftRight:
+			return m.resizeActiveLogPane("l"), tea.ClearScreen
+		}
+	}
 	if key.Type == tea.KeyCtrlC {
 		return m, tea.Quit
 	}

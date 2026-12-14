@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -391,6 +392,97 @@ func (m model) focusLogPane(direction string) model {
 	return m.restoreLogPane(m.logPanes[idx])
 }
 
+// Resize the nearest ancestor divider on the requested axis. Moving it right
+// grows its left child; moving it left grows its right child (likewise vertically).
+func (m model) resizeActiveLogPane(direction string) model {
+	axis, delta := logSplitVertical, 2
+	switch direction {
+	case "h":
+		delta = -2
+	case "l":
+	case "k":
+		axis, delta = logSplitHorizontal, -1
+	case "j":
+		axis, delta = logSplitHorizontal, 1
+	default:
+		return m
+	}
+	width, height := m.logSplitAreaSize()
+	if !resizeLogSplitNode(m.logSplitRoot, m.activeLogPane, axis, delta, width, height) {
+		return m
+	}
+	m = m.configureLogViewport()
+	if m.mode == modeLogs || m.mode == modeCode {
+		m.logsViewport.SetContent(m.renderLogContent())
+	}
+	m.message = ""
+	return m.saveActiveLogPane()
+}
+
+func resizeLogSplitNode(node *logSplitNode, paneID, axis, delta, width, height int) bool {
+	if node == nil || node.isLeaf() || !node.contains(paneID) {
+		return false
+	}
+	total := height
+	if node.Direction == logSplitVertical {
+		total = width
+	}
+	first, second := node.splitSizes(total)
+	child, size := node.First, first
+	if node.Second.contains(paneID) {
+		child, size = node.Second, second
+	}
+	childWidth, childHeight := width, size
+	if node.Direction == logSplitVertical {
+		childWidth, childHeight = size, height
+	}
+	if resizeLogSplitNode(child, paneID, axis, delta, childWidth, childHeight) {
+		return true
+	}
+	if node.Direction != axis {
+		return false
+	}
+	lower, upper := node.First.minimumSize(axis), total-node.Second.minimumSize(axis)
+	if lower <= upper {
+		first = max(lower, min(upper, first+delta))
+		node.Ratio = float64(first) / float64(total)
+	}
+	// A divider at its limit still handles the key, so an outer split won't move.
+	return true
+}
+
+func (n *logSplitNode) minimumSize(axis int) int {
+	if n == nil {
+		return 0
+	}
+	if n.isLeaf() {
+		if axis == logSplitVertical {
+			return 10
+		}
+		return 2 + logPaneHeaderHeight + 1
+	}
+	first, second := n.First.minimumSize(axis), n.Second.minimumSize(axis)
+	if n.Direction == axis {
+		return first + second
+	}
+	return max(first, second)
+}
+
+// Geometry, navigation and rendering must use the same divider position.
+func (n *logSplitNode) splitSizes(total int) (int, int) {
+	first := total / 2
+	if n.Ratio > 0 && n.Ratio < 1 {
+		first = int(math.Round(float64(total) * n.Ratio))
+	}
+	lower, upper := n.First.minimumSize(n.Direction), total-n.Second.minimumSize(n.Direction)
+	if lower <= upper {
+		first = max(lower, min(upper, first))
+	} else {
+		first = max(1, min(total-1, first))
+	}
+	return first, max(1, total-first)
+}
+
 func directionalLogPane(rects []logPaneRect, activeID int, direction string) int {
 	active, ok := findLogPaneRect(rects, activeID)
 	if !ok {
@@ -474,15 +566,13 @@ func collectLogPaneRects(node *logSplitNode, x, y, width, height int) []logPaneR
 		return []logPaneRect{{PaneID: node.PaneID, X: x, Y: y, Width: width, Height: height}}
 	}
 	if node.Direction == logSplitVertical {
-		firstWidth := max(1, width/2)
-		secondWidth := max(1, width-firstWidth)
+		firstWidth, secondWidth := node.splitSizes(width)
 		return append(
 			collectLogPaneRects(node.First, x, y, firstWidth, height),
 			collectLogPaneRects(node.Second, x+firstWidth, y, secondWidth, height)...,
 		)
 	}
-	firstHeight := max(1, height/2)
-	secondHeight := max(1, height-firstHeight)
+	firstHeight, secondHeight := node.splitSizes(height)
 	return append(
 		collectLogPaneRects(node.First, x, y, width, firstHeight),
 		collectLogPaneRects(node.Second, x, y+firstHeight, width, secondHeight)...,
@@ -534,16 +624,14 @@ func (m model) renderLogSplitNode(node *logSplitNode, width, height int) string 
 		return m.renderLogPane(pane, node.PaneID == m.activeLogPane, width, height)
 	}
 	if node.Direction == logSplitVertical {
-		firstWidth := max(1, width/2)
-		secondWidth := max(1, width-firstWidth)
+		firstWidth, secondWidth := node.splitSizes(width)
 		return lipgloss.JoinHorizontal(
 			lipgloss.Top,
 			m.renderLogSplitNode(node.First, firstWidth, height),
 			m.renderLogSplitNode(node.Second, secondWidth, height),
 		)
 	}
-	firstHeight := max(1, height/2)
-	secondHeight := max(1, height-firstHeight)
+	firstHeight, secondHeight := node.splitSizes(height)
 	return lipgloss.JoinVertical(
 		lipgloss.Left,
 		m.renderLogSplitNode(node.First, width, firstHeight),

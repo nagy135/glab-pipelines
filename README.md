@@ -116,6 +116,7 @@ Pipeline list:
 - `s`: split horizontally
 - `v`: split vertically
 - `ctrl+h`/`ctrl+j`/`ctrl+k`/`ctrl+l`: focus split left/down/up/right
+- `cmd+shift+h`/`cmd+shift+j`/`cmd+shift+k`/`cmd+shift+l`: move the focused pane’s divider left/down/up/right
 - `ctrl+n`/`ctrl+p`/`ctrl+f`/`ctrl+b`: scroll down/up/right/left
 - `left`/`right`: scroll overflowing pane content horizontally
 - `w`: toggle wrapping in the focused pane
@@ -136,6 +137,7 @@ Pipeline detail:
 - `s`: split horizontally
 - `v`: split vertically
 - `ctrl+h`/`ctrl+j`/`ctrl+k`/`ctrl+l`: focus split left/down/up/right
+- `cmd+shift+h`/`cmd+shift+j`/`cmd+shift+k`/`cmd+shift+l`: move the focused pane’s divider left/down/up/right
 - `ctrl+n`/`ctrl+p`/`ctrl+f`/`ctrl+b`: scroll down/up/right/left
 - `left`/`right`: switch between runs of a retried job (newest first, `right` goes to older runs); on jobs with a single run, scroll horizontally
 - `w`: toggle wrapping in the focused pane
@@ -178,6 +180,7 @@ Logs:
 - `s`: split horizontally
 - `v`: split vertically
 - `ctrl+h`/`ctrl+j`/`ctrl+k`/`ctrl+l`: focus split left/down/up/right
+- `cmd+shift+h`/`cmd+shift+j`/`cmd+shift+k`/`cmd+shift+l`: move the focused pane’s divider left/down/up/right
 - `ctrl+n`/`ctrl+p`/`ctrl+f`/`ctrl+b`: scroll down/up/right/left
 - `left`/`right`: scroll overflowing pane content horizontally
 - `w`: toggle wrapping in the focused pane
@@ -194,6 +197,10 @@ Logs:
 - `esc`: go back
 
 The code viewer uses the same scrolling, wrapping, line-number, split-pane, and search controls as logs. It shows the resolved `before_script`, `script`, and `after_script` from the selected pipeline's commit.
+
+Pane resizing moves the nearest divider on that axis by two columns or one row. For example, `cmd+shift+l` grows the left pane, while `cmd+shift+h` grows the right pane. The opposite direction shrinks that pane. Panes keep a minimum size, and split proportions are preserved when the terminal is resized.
+
+Cmd+Shift+letter bindings require a terminal that distinguishes these keys using extended keyboard reporting. The app enables the [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) on supporting terminals, where Command is reported as Super. `ctrl+shift+arrow` keys provide the same resizing controls when the terminal does not forward Cmd+Shift+letters.
 
 ## Development
 
