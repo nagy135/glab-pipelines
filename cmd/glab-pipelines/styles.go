@@ -351,6 +351,26 @@ func parseHexColor(value string) ([3]int, bool) {
 	return rgb, true
 }
 
+// Only the neutral labels need a light surface. Keep key caps, active
+// breadcrumbs, selections and status colors in the original palette.
+func (p stylePalette) headerStyle(fg, bg lipgloss.Color) lipgloss.Style {
+	style := lipgloss.NewStyle().Padding(0, 1)
+	lightBG := lipgloss.Color("254") // Light gray for the indexed default theme.
+	if rgb, ok := parseHexColor(string(p.hintBG)); ok {
+		if rgb[0]+rgb[1]+rgb[2] > 3*128 {
+			// PaperColor already has light labels.
+			return style.Foreground(fg).Background(bg)
+		}
+		// Tint white with the theme's neutral colors, then use its original
+		// dark background as the text color.
+		base := blendColor("#ffffff", string(p.hintBG), 0.1)
+		lightBG = blendColor(string(base), string(p.hintFG), 0.25)
+	}
+	return style.
+		Foreground(lipgloss.AdaptiveColor{Light: string(p.hintBG), Dark: string(fg)}).
+		Background(lipgloss.AdaptiveColor{Light: string(lightBG), Dark: string(bg)})
+}
+
 func applyStylePalette(p stylePalette) {
 	dimStyle = lipgloss.NewStyle().Foreground(p.dim)
 	mutedStyle = lipgloss.NewStyle().Foreground(p.muted)
@@ -360,12 +380,12 @@ func applyStylePalette(p stylePalette) {
 	redStyle = lipgloss.NewStyle().Foreground(p.red)
 	blueStyle = lipgloss.NewStyle().Foreground(p.blue)
 	selectedStyle = lipgloss.NewStyle().Foreground(p.selectedFG).Background(p.selectedBG).Bold(true)
-	crumbStyle = lipgloss.NewStyle().Foreground(p.crumbFG).Background(p.crumbBG).Padding(0, 1).Bold(true)
+	crumbStyle = p.headerStyle(p.crumbFG, p.crumbBG).Bold(true)
 	activeCrumbStyle = lipgloss.NewStyle().Foreground(p.activeCrumbFG).Background(p.activeCrumbBG).Padding(0, 1).Bold(true)
-	crumbSepStyle = lipgloss.NewStyle().Foreground(p.crumbSepFG).Background(p.crumbSepBG).Padding(0, 1)
-	hintStyle = lipgloss.NewStyle().Foreground(p.hintFG).Background(p.hintBG).Padding(0, 1)
+	crumbSepStyle = p.headerStyle(p.crumbSepFG, p.crumbSepBG)
+	hintStyle = p.headerStyle(p.hintFG, p.hintBG)
 	keyStyle = lipgloss.NewStyle().Foreground(p.keyFG).Background(p.keyBG).Padding(0, 1).Bold(true)
-	metaStyle = lipgloss.NewStyle().Foreground(p.metaFG).Background(p.metaBG).Padding(0, 1)
+	metaStyle = p.headerStyle(p.metaFG, p.metaBG)
 	searchHitStyle = lipgloss.NewStyle().Foreground(p.searchHitFG).Background(p.searchHitBG).Bold(true)
 	statusBadgeFGColor = p.statusBadgeFG
 	statusGreenColor = p.green

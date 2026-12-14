@@ -30,6 +30,9 @@ func (m model) activityIndicator() string {
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case terminalAppearanceMsg:
+		lipgloss.SetHasDarkBackground(msg.dark)
+		return m, nil
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height

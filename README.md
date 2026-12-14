@@ -96,6 +96,8 @@ GLAB_TUI_THEME=default     # startup color theme override
 
 Theme picker selections are saved to `~/.local/share/glab-pipelines/theme`. Active border selections are saved to `~/.local/share/glab-pipelines/border`.
 
+Shortcut labels, breadcrumbs, and metadata use light backgrounds when the terminal reports a light appearance. Your selected theme and pipeline colors stay the same. Terminals that support color scheme notifications (mode 2031) update these labels while the app is running. Otherwise, the app checks the terminal background at startup.
+
 While pipeline/run details or running job logs are being watched, a short ascending cue plays when a job succeeds and a descending cue plays when a job fails. Split panes continue watching independently.
 
 On the pipeline list, `c` cancels the selected pipeline and all of its jobs. In pipeline details, GitLab uses `s` to play or retry a job and `c` to cancel that job. On GitHub, `s` reruns the selected completed job (and its dependent jobs), while `c` cancels the selected job's entire workflow run, matching the operations exposed by GitHub Actions. The code viewer shows resolved job scripts on GitLab and the workflow YAML from the run's commit on GitHub.
