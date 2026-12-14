@@ -10,6 +10,10 @@ import (
 )
 
 func TestInitialModelExplicitGitHubProvider(t *testing.T) {
+	// initialModel loads the user's saved border into package-level rendering
+	// state. Restore it so later rendering tests don't depend on that preference.
+	previousBorder := activePaneBorderName
+	t.Cleanup(func() { applyActiveBorder(previousBorder) })
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(t.TempDir(), "cache"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(t.TempDir(), "data"))
 	t.Setenv("CI_TUI_PROVIDER", "")
