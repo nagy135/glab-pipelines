@@ -76,6 +76,8 @@ go run ./cmd/glab-pipelines --github -R owner/repo active
 
 For GitHub, `running`, `pending`, `success`, `failed`, `cancelled`, and the native GitHub Actions status/conclusion names are accepted. The default `active` view combines all queued and in-progress states.
 
+Press `a` in the pipeline list to show the newest pipelines regardless of status, including finished pipelines and GitHub Actions runs. The header displays `all (including finished)` while this view is enabled. Press `a` again to restore your previous status filter (or `active` if you started with `all`). Both views use the configured pipeline limit; press `L` to change it.
+
 ## Configuration
 
 Environment variables:
@@ -110,6 +112,7 @@ Press `W` to toggle wrapping the top keybinding bar across multiple rows.
 
 Pipeline list:
 
+- `a`: toggle all pipelines / previous status filter
 - `j`/`k` or arrow keys: move selection
 - `enter`: open pipeline details
 - `c`: cancel the selected pipeline and all of its jobs when available

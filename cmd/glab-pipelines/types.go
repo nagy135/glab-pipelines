@@ -151,6 +151,7 @@ type model struct {
 	provider          ciProvider
 	repo              string
 	status            string
+	filteredStatus    string
 	limit             int
 	limitCursor       int
 	refresh           time.Duration

@@ -153,8 +153,12 @@ func (m model) topKeyBar() string {
 func (m model) topKeyHints() []string {
 	switch m.mode {
 	case modePipelines:
+		filterHint := "show all"
+		if m.status == "all" {
+			filterHint = "show " + m.previousPipelineFilter()
+		}
 		return []string{
-			keyHint("j/k", "move"), keyHint("ctrl+npfb", "scroll"),
+			keyHint("a", filterHint), keyHint("j/k", "move"), keyHint("ctrl+npfb", "scroll"),
 			keyHint("left/right", "h-scroll"), keyHint("w", "wrap"), keyHint("enter", "details"),
 			keyHint("c", "cancel"), keyHint("s/v", "split"), keyHint("ctrl+hjkl", "focus"),
 			keyHint("cmd+shift+hjkl", "resize"), keyHint("x", "close"), keyHint("o", "only"),
@@ -259,8 +263,8 @@ func (m model) viewTheme() string {
 func (m model) viewPipelines() string {
 	var b strings.Builder
 	label := m.status
-	if label == "active" {
-		label = "active"
+	if label == "all" {
+		label = "all (including finished)"
 	}
 	b.WriteString(m.headerLine(breadcrumbs("Pipelines")+" "+metaPill("provider", m.provider.name())+" "+metaPill("status", label)+" "+metaPill("limit", fmt.Sprintf("%d", m.limit))) + "\n")
 	if m.repo != "" {

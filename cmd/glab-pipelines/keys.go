@@ -275,6 +275,8 @@ func (m model) handlePipelineKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.loadingList = true
 		m.message = ""
 		return m, fetchPipelinesCmd(m.provider, m.repo, m.status, m.limit, m.listRequest)
+	case "a":
+		return m.togglePipelineFilter()
 	case "L":
 		return m.openLimitPicker(), tea.ClearScreen
 	case "c":
