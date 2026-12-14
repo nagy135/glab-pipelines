@@ -372,22 +372,32 @@ func githubAPIContext(ctx context.Context, repo, method, endpoint string, header
 		args = append(args, "-H", header)
 	}
 	args = append(args, endpoint)
-	cmd := exec.CommandContext(ctx, "gh", args...)
-	if repo != "" {
-		cmd.Env = append(os.Environ(), "GH_REPO="+repo)
-	}
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		if ctx.Err() != nil {
-			return nil, fmt.Errorf("gh api %s: %w", endpoint, ctx.Err())
+	allowEscapeSequences := false
+	for {
+		cmd := exec.CommandContext(ctx, "gh", args...)
+		if repo != "" {
+			cmd.Env = append(os.Environ(), "GH_REPO="+repo)
 		}
-		msg := strings.TrimSpace(stderr.String())
-		if msg != "" {
-			return nil, fmt.Errorf("gh api %s: %w: %s", endpoint, err, sanitizeTerminalText(msg))
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			if ctx.Err() != nil {
+				return nil, fmt.Errorf("gh api %s: %w", endpoint, ctx.Err())
+			}
+			msg := strings.TrimSpace(stderr.String())
+			if !allowEscapeSequences && strings.HasSuffix(endpoint, "/logs") && strings.Contains(msg, "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway") {
+				// Log consumers sanitize terminal text before rendering it. Retry only
+				// when requested, so older gh versions need not support this flag.
+				args = append(args, "--allow-escape-sequences")
+				allowEscapeSequences = true
+				continue
+			}
+			if msg != "" {
+				return nil, fmt.Errorf("gh api %s: %w: %s", endpoint, err, sanitizeTerminalText(msg))
+			}
+			return nil, fmt.Errorf("gh api %s: %w", endpoint, err)
 		}
-		return nil, fmt.Errorf("gh api %s: %w", endpoint, err)
+		return stdout.Bytes(), nil
 	}
-	return stdout.Bytes(), nil
 }
