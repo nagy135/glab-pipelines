@@ -179,8 +179,9 @@ type model struct {
 	detailLoading     bool
 	jobsCursor        int
 	pending           *pendingAction
-	actionInFlight    bool
-	actionRequest     int
+	actionsInFlight   map[int]pendingAction
+	jobActionErrors   map[int64]string
+	confirmError      string
 	confirmText       string
 	confirmBackMode   int
 	logJob            *job
@@ -232,7 +233,6 @@ type detailMsg struct {
 
 type actionMsg struct {
 	requestID int
-	action    pendingAction
 	pipeline  pipeline
 	err       error
 }

@@ -229,10 +229,10 @@ func TestTraceFailureRetriesAfterTerminalStatus(t *testing.T) {
 }
 
 func TestActionFailureKeepsOriginatingMode(t *testing.T) {
-	m := model{mode: modeJobs, actionInFlight: true, actionRequest: 1}
+	m := model{mode: modeJobs, actionsInFlight: map[int]pendingAction{1: {PipelineID: 10}}}
 	updated, _ := m.Update(actionMsg{requestID: 1, err: errors.New("denied")})
 	m = updated.(model)
-	if m.mode != modeJobs || m.actionInFlight || m.message != "denied" {
+	if m.mode != modeJobs || len(m.actionsInFlight) != 0 || m.message != "denied" {
 		t.Fatalf("action failure state = %+v", m)
 	}
 }
@@ -240,14 +240,12 @@ func TestActionFailureKeepsOriginatingMode(t *testing.T) {
 func TestPipelineActionSuccessUpdatesPipelineWithoutRefetch(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	m := model{
-		mode:           modePipelines,
-		actionInFlight: true,
-		actionRequest:  2,
-		listRequest:    4,
-		repo:           "group/project",
-		status:         "active",
-		limit:          10,
-		list:           []pipeline{{ID: 123, Status: "running", Ref: "main"}},
+		mode:        modePipelines,
+		listRequest: 4,
+		repo:        "group/project",
+		status:      "active",
+		limit:       10,
+		list:        []pipeline{{ID: 123, Status: "running", Ref: "main"}},
 	}
 	action := pendingAction{
 		Target:     actionTargetPipeline,
@@ -255,13 +253,13 @@ func TestPipelineActionSuccessUpdatesPipelineWithoutRefetch(t *testing.T) {
 		Verb:       "Cancel",
 	}
 
+	m.actionsInFlight = map[int]pendingAction{2: action}
 	updated, cmd := m.Update(actionMsg{
 		requestID: 2,
-		action:    action,
 		pipeline:  pipeline{ID: 123, Status: "canceled", UpdatedAt: "2026-08-26T17:00:00Z"},
 	})
 	m = updated.(model)
-	if cmd != nil || m.actionInFlight || m.loadingList || m.listRequest != 4 || m.message != "Pipeline #123 canceled" {
+	if cmd != nil || len(m.actionsInFlight) != 0 || m.loadingList || m.listRequest != 4 || m.message != "Pipeline #123 canceled" {
 		t.Fatalf("pipeline action success state = %+v, cmd=%v", m, cmd)
 	}
 	if m.list[0].Status != "canceled" || m.list[0].Ref != "main" || m.list[0].UpdatedAt != "2026-08-26T17:00:00Z" {
@@ -274,15 +272,15 @@ func TestConfirmationMessageSurvivesDetailPoll(t *testing.T) {
 		mode:            modeConfirm,
 		confirmBackMode: modeDetail,
 		detailID:        10,
-		message:         "confirmation did not match",
+		confirmError:    "confirmation did not match",
 		refresh:         time.Second,
 		detailRequests:  map[int]int{10: 1},
 		detailPolls:     map[int]int{10: 1},
 	}
 	updated, _ := m.Update(detailMsg{pid: 10, requestID: 1, pollID: 1, detail: detail{Pipeline: pipeline{ID: 10}}})
 	m = updated.(model)
-	if m.message != "confirmation did not match" {
-		t.Fatalf("confirmation message = %q", m.message)
+	if m.confirmError != "confirmation did not match" {
+		t.Fatalf("confirmation message = %q", m.confirmError)
 	}
 }
 

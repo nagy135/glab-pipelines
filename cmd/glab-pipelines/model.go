@@ -154,21 +154,31 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, tea.Batch(soundCmd, inlineLogsCmd, pollCmd)
 	case actionMsg:
-		if msg.requestID != m.actionRequest {
+		action, ok := m.actionsInFlight[msg.requestID]
+		if !ok {
 			return m, nil
 		}
-		m.actionInFlight = false
+		delete(m.actionsInFlight, msg.requestID)
 		if msg.err != nil {
+			if action.Target == actionTargetJob {
+				if m.jobActionErrors == nil {
+					m.jobActionErrors = make(map[int64]string)
+				}
+				m.jobActionErrors[action.Job.ID] = fmt.Sprintf("%s request failed: %s", action.Verb, msg.err)
+				if m.watchesDetail(action.PipelineID) {
+					return m, nil
+				}
+			}
 			m.message = msg.err.Error()
 			return m, nil
 		}
-		if msg.action.Target == actionTargetPipeline {
+		if action.Target == actionTargetPipeline {
 			status := msg.pipeline.Status
 			if status == "" {
 				status = "canceled"
 			}
 			for i := range m.list {
-				if m.list[i].ID != msg.action.PipelineID {
+				if m.list[i].ID != action.PipelineID {
 					continue
 				}
 				m.list[i].Status = status
@@ -181,16 +191,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				break
 			}
 			savePipelineCache(providerScope(m.provider, m.repo), m.status, m.limit, m.list)
-			m.message = fmt.Sprintf("Pipeline #%d %s", msg.action.PipelineID, status)
+			m.message = fmt.Sprintf("Pipeline #%d %s", action.PipelineID, status)
 			return m, nil
 		}
-		m.message = fmt.Sprintf("%s sent for %s", msg.action.Verb, msg.action.Job.Name)
-		if !m.watchesDetail(msg.action.PipelineID) {
+		m.message = fmt.Sprintf("%s sent for %s", action.Verb, action.Job.Name)
+		if !m.watchesDetail(action.PipelineID) {
 			return m, nil
 		}
-		m = m.setDetailLoading(msg.action.PipelineID)
+		m = m.setDetailLoading(action.PipelineID)
 		var cmd tea.Cmd
-		m, cmd = m.requestDetail(msg.action.PipelineID, true)
+		m, cmd = m.requestDetail(action.PipelineID, true)
 		return m, cmd
 	case logsMsg:
 		if msg.requestID != m.logRequests[msg.jobID] || msg.pollID != m.logPolls[msg.jobID] {

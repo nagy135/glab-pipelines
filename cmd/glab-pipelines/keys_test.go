@@ -50,7 +50,7 @@ func TestPipelineCancelOpensConfirmationAndReturnsToList(t *testing.T) {
 
 	updated, cmd := confirmation.handleConfirmKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
 	m = updated.(model)
-	if cmd == nil || m.mode != modePipelines || m.pending != nil || !m.actionInFlight {
+	if cmd == nil || m.mode != modePipelines || m.pending != nil || len(m.actionsInFlight) != 1 {
 		t.Fatalf("confirming cancellation returned state %+v, cmd=%v", m, cmd)
 	}
 }

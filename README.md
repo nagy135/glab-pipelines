@@ -102,7 +102,9 @@ Shortcut labels, breadcrumbs, and metadata use light backgrounds when the termin
 
 While pipeline/run details or running job logs are being watched, a short ascending cue plays when a job succeeds and a descending cue plays when a job fails. Split panes continue watching independently.
 
-On the pipeline list, `c` cancels the selected pipeline and all of its jobs. In pipeline details, GitLab uses `s` to play or retry a job and `c` to cancel that job. On GitHub, `s` reruns the selected completed job (and its dependent jobs), while `c` cancels the selected job's entire workflow run, matching the operations exposed by GitHub Actions. The code viewer shows resolved job scripts on GitLab and the workflow YAML from the run's commit on GitHub.
+On the pipeline list, `c` cancels the selected pipeline and all of its jobs. In pipeline details, GitLab uses `S` to play or retry a job and `c` to cancel that job. On GitHub, `S` reruns the selected completed job (and its dependent jobs), while `c` cancels the selected job's entire workflow run, matching the operations exposed by GitHub Actions. The code viewer shows resolved job scripts on GitLab and the workflow YAML from the run's commit on GitHub.
+
+You can start another job as soon as you confirm the first. Each job shows `sending` while its request is pending. For manual GitLab jobs with `prod` in the name, type the exact job name and press Enter for each deployment. Canceling a pipeline or workflow run must wait for pending actions in that run to finish.
 
 Themes: `default`, `gruvbox-material`, `tokyo-night`, `catppuccin`, `gruvbox`, `nord`, `dracula`, `kanagawa`, `everforest`, `rose-pine`, `onedark`, `solarized-dark`, `ayu`, `material`, `nightfox`, `sonokai`, `moonfly`, `oceanic-next`, `palenight`, `monokai`, `papercolor`, `edge`.
 

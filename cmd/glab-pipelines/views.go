@@ -364,7 +364,7 @@ func (m model) viewDetail() string {
 			lastRun := renderJobLastRun(row, now)
 			if i == m.jobsCursor {
 				name := lipgloss.NewStyle().Width(34).Render(selectedStyle.Render(truncate(j.Name, 32)))
-				line := lipgloss.JoinHorizontal(lipgloss.Center, name, renderCombinedStatus(row), allow)
+				line := lipgloss.JoinHorizontal(lipgloss.Center, name, m.renderJobStatus(row), allow)
 				if lastRun != "" {
 					line += "\n" + dimStyle.Render(truncate(lastRun, max(1, m.width-10)))
 				}
@@ -377,7 +377,7 @@ func (m model) viewDetail() string {
 				body.WriteString(jobRowCard(line, max(8, m.width-4), true) + "\n")
 			} else {
 				name := lipgloss.NewStyle().Width(34).Render(cyanStyle.Bold(true).Render(truncate(j.Name, 32)))
-				line := lipgloss.JoinHorizontal(lipgloss.Center, name, renderCombinedStatus(row), allow)
+				line := lipgloss.JoinHorizontal(lipgloss.Center, name, m.renderJobStatus(row), allow)
 				if lastRun != "" {
 					line += "\n" + dimStyle.Render(truncate(lastRun, max(1, m.width-10)))
 				}
@@ -389,6 +389,7 @@ func (m model) viewDetail() string {
 				}
 				body.WriteString(jobRowCard(line, max(8, m.width-4), false) + "\n")
 			}
+			body.WriteString(m.renderJobActionError(j.ID))
 			body.WriteString(m.renderInlineLogLines(j, m.width-4, m.showInlineLogs))
 		}
 		body.WriteString("\n")
@@ -440,6 +441,9 @@ func (m model) viewJobs() string {
 		j := row.Current
 		progress := renderJobProgress(j, m.jobDurations[j.Name].Average, time.Now(), max(1, m.width-4))
 		keys := availableKeysForProvider(m.provider, j)
+		if m.jobActionInFlight(j.ID) {
+			keys = "sending..."
+		}
 		if logTarget(row).ID != j.ID {
 			if keys == "-" {
 				keys = ""
@@ -461,6 +465,7 @@ func (m model) viewJobs() string {
 			line = colorCombinedStatusInLine(line, row)
 			body.WriteString(line + "\n")
 		}
+		body.WriteString(m.renderJobActionError(j.ID))
 	}
 	b.WriteString(m.renderSinglePane(body.String()))
 	return b.String()
@@ -569,8 +574,7 @@ func (m model) viewConfirm() string {
 	} else {
 		b.WriteString(dimStyle.Render(fmt.Sprintf("#%d", a.Job.ID)) + "  " + cyanStyle.Render(a.Job.Name) + "\n\n")
 	}
-	prodPlay := strings.Contains(strings.ToLower(a.Job.Name), "prod") && a.Endpoint == "play"
-	if prodPlay {
+	if a.requiresJobName() {
 		b.WriteString(redStyle.Bold(true).Render("Production deploy protection") + "\n")
 		b.WriteString("Type the exact job name to confirm:\n")
 		b.WriteString(boldStyle.Render(a.Job.Name) + "\n")
@@ -579,8 +583,8 @@ func (m model) viewConfirm() string {
 		// appear to be one character longer than it is.
 		b.WriteString(cyanStyle.Render(m.confirmText) + cyanStyle.Reverse(true).Render(" ") + "\n\n")
 		b.WriteString(hintBar(keyHint("enter", "confirm"), keyHint("esc", "cancel")))
-		if m.message != "" {
-			b.WriteString("\n" + yellowStyle.Render(m.message))
+		if m.confirmError != "" {
+			b.WriteString("\n" + yellowStyle.Render(m.confirmError))
 		}
 	} else {
 		b.WriteString(fmt.Sprintf("Send this action to %s?\n\n", providerDisplayName(m.provider)))

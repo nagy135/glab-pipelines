@@ -9,6 +9,15 @@ import (
 	"github.com/charmbracelet/bubbles/progress"
 )
 
+func (a pendingAction) affectsPipeline(provider ciProvider) bool {
+	// GitHub cancels the entire workflow run even from a job row.
+	return a.Target == actionTargetPipeline || (provider == providerGitHub && a.Endpoint == "cancel")
+}
+
+func (a pendingAction) requiresJobName() bool {
+	return a.Endpoint == "play" && strings.Contains(strings.ToLower(a.Job.Name), "prod")
+}
+
 func resolveAction(provider ciProvider, key string, j job) (pendingAction, bool) {
 	if key == "s" {
 		if provider == providerGitHub {
@@ -311,12 +320,31 @@ func combinedStatusText(row uiJob) string {
 	return stripStatus(status)
 }
 
-func renderCombinedStatus(row uiJob) string {
+func (m model) jobActionInFlight(id int64) bool {
+	for _, action := range m.actionsInFlight {
+		if action.Target == actionTargetJob && action.Job.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (m model) renderJobStatus(row uiJob) string {
+	if m.jobActionInFlight(row.Current.ID) {
+		return m.activityIndicator() + " sending"
+	}
 	if row.Current.Status == "manual" && row.Previous != nil {
 		prev := previousStatus(*row.Previous)
 		return statusStyle(prev).Render(prev) + dimStyle.Render(" + ") + statusStyle("manual").Render("manual")
 	}
 	return statusStyle(row.Current.Status).Render(row.Current.Status)
+}
+
+func (m model) renderJobActionError(id int64) string {
+	if message := m.jobActionErrors[id]; message != "" {
+		return redStyle.Render(message) + "\n"
+	}
+	return ""
 }
 
 func colorCombinedStatusInLine(line string, row uiJob) string {

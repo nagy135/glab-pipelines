@@ -801,7 +801,7 @@ func (m model) renderDetailPane(pane logPane, active bool, width, height int) st
 		progress := renderJobProgress(j, m.jobDurations[j.Name].Average, now, max(1, width-6))
 		lastRun := renderJobLastRun(row, now)
 		if i == pane.JobsCursor {
-			details := renderCombinedStatus(row) + "  " + truncate(j.Stage, 16)
+			details := m.renderJobStatus(row) + "  " + truncate(j.Stage, 16)
 			nameWidth := max(1, min(24, width-lipgloss.Width(details)-6))
 			name := lipgloss.NewStyle().Width(nameWidth + 2).Render(selectedStyle.Render(truncate(j.Name, nameWidth)))
 			line := lipgloss.JoinHorizontal(lipgloss.Center, name, details)
@@ -816,7 +816,7 @@ func (m model) renderDetailPane(pane logPane, active bool, width, height int) st
 			}
 			b.WriteString(jobRowCard(line, max(5, width), true) + "\n")
 		} else {
-			details := renderCombinedStatus(row) + "  " + truncate(j.Stage, 16)
+			details := m.renderJobStatus(row) + "  " + truncate(j.Stage, 16)
 			nameWidth := max(1, min(24, width-lipgloss.Width(details)-6))
 			name := lipgloss.NewStyle().Width(nameWidth + 2).Render(cyanStyle.Bold(true).Render(truncate(j.Name, nameWidth)))
 			line := lipgloss.JoinHorizontal(lipgloss.Center, name, details)
@@ -831,6 +831,7 @@ func (m model) renderDetailPane(pane logPane, active bool, width, height int) st
 			}
 			b.WriteString(jobRowCard(line, max(5, width), false) + "\n")
 		}
+		b.WriteString(m.renderJobActionError(j.ID))
 		b.WriteString(m.renderInlineLogLines(j, width, pane.ShowInlineLogs))
 	}
 	body := renderScrollableBody(b.String(), width, height, pane.ScrollOffset, pane.HorizontalOffset, pane.WrapContent)

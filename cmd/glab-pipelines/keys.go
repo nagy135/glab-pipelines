@@ -280,10 +280,6 @@ func (m model) handlePipelineKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "L":
 		return m.openLimitPicker(), tea.ClearScreen
 	case "c":
-		if m.actionInFlight {
-			m.message = "an action is already in progress"
-			return m, nil
-		}
 		if len(m.list) == 0 {
 			m.message = "no pipelines loaded"
 			return m, nil
@@ -294,10 +290,7 @@ func (m model) handlePipelineKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.message = fmt.Sprintf("action not available for pipeline #%d (%s)", pipeline.ID, pipeline.Status)
 			return m, nil
 		}
-		m.pending = &action
-		m.confirmText = ""
-		m.confirmBackMode = modePipelines
-		m.mode = modeConfirm
+		return m.openConfirmation(action), nil
 	case "up", "k":
 		m.listCursor = moveUp(m.listCursor, len(m.list))
 		m = m.saveActiveLogPane()
@@ -407,29 +400,11 @@ func (m model) handleDetailKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m = m.saveActiveLogPane()
 		}
 	case "S", "c":
-		if m.actionInFlight {
-			m.message = "a job action is already in progress"
-			return m, nil
-		}
 		if m.detail == nil || len(m.detail.DisplayJobs) == 0 {
 			m.message = "no jobs loaded"
 			return m, nil
 		}
-		job := m.detail.DisplayJobs[m.jobsCursor].Current
-		actionKey := key.String()
-		if actionKey == "S" {
-			actionKey = "s"
-		}
-		action, ok := resolveAction(m.provider, actionKey, job)
-		if !ok {
-			m.message = fmt.Sprintf("action not available for %s (%s)", job.Name, job.Status)
-			return m, nil
-		}
-		action.PipelineID = m.detailID
-		m.pending = &action
-		m.confirmText = ""
-		m.confirmBackMode = modeDetail
-		m.mode = modeConfirm
+		return m.confirmJobAction(strings.ToLower(key.String()))
 	case "l":
 		if m.detail == nil || len(m.detail.DisplayJobs) == 0 {
 			m.message = "no jobs loaded"
@@ -497,21 +472,7 @@ func (m model) handleJobsKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "down", "j":
 		m.jobsCursor = moveDown(m.jobsCursor, len(m.detail.DisplayJobs))
 	case "s", "c":
-		if m.actionInFlight {
-			m.message = "a job action is already in progress"
-			return m, nil
-		}
-		job := m.detail.DisplayJobs[m.jobsCursor].Current
-		action, ok := resolveAction(m.provider, key.String(), job)
-		if !ok {
-			m.message = fmt.Sprintf("action not available for %s (%s)", job.Name, job.Status)
-			return m, nil
-		}
-		action.PipelineID = m.detailID
-		m.pending = &action
-		m.confirmText = ""
-		m.confirmBackMode = modeJobs
-		m.mode = modeConfirm
+		return m.confirmJobAction(key.String())
 	case "l":
 		job := logTarget(m.detail.DisplayJobs[m.jobsCursor])
 		return m.openLogs(job, modeJobs)
@@ -760,48 +721,75 @@ func (m model) leaveLogs(backMode int) model {
 	return m
 }
 
-func (m model) handleConfirmKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if m.pending == nil {
-		if m.confirmBackMode == 0 {
-			m.confirmBackMode = modeJobs
-		}
-		m.mode = m.confirmBackMode
-		return m, tea.ClearScreen
+func (m model) confirmJobAction(key string) (tea.Model, tea.Cmd) {
+	job := m.detail.DisplayJobs[m.jobsCursor].Current
+	action, ok := resolveAction(m.provider, key, job)
+	if !ok {
+		m.message = fmt.Sprintf("action not available for %s (%s)", job.Name, job.Status)
+		return m, nil
 	}
-	prodPlay := strings.Contains(strings.ToLower(m.pending.Job.Name), "prod") && m.pending.Endpoint == "play"
-	if !prodPlay {
+	action.PipelineID = m.detailID
+	return m.openConfirmation(action), nil
+}
+
+func (m model) openConfirmation(action pendingAction) model {
+	for _, active := range m.actionsInFlight {
+		if active.PipelineID != action.PipelineID {
+			continue
+		}
+		if active.affectsPipeline(m.provider) || action.affectsPipeline(m.provider) {
+			m.message = fmt.Sprintf("an action is already in progress for pipeline #%d", action.PipelineID)
+			return m
+		}
+		if active.Job.ID == action.Job.ID {
+			m.message = "an action is already in progress for " + action.Job.Name
+			return m
+		}
+	}
+	m.pending = &action
+	m.confirmBackMode = m.mode
+	m.mode = modeConfirm
+	m.confirmText = ""
+	m.confirmError = ""
+	return m
+}
+
+func (m model) closeConfirmation() model {
+	m.mode = m.confirmBackMode
+	m.pending = nil
+	m.confirmText = ""
+	m.confirmError = ""
+	return m
+}
+
+func (m model) submitAction() (tea.Model, tea.Cmd) {
+	action := *m.pending
+	m = m.closeConfirmation()
+	if m.actionsInFlight == nil {
+		m.actionsInFlight = make(map[int]pendingAction)
+	}
+	m.nextRequestID++
+	m.actionsInFlight[m.nextRequestID] = action
+	delete(m.jobActionErrors, action.Job.ID)
+	m.message = ""
+	return m, runActionCmd(m.provider, m.repo, action, m.nextRequestID)
+}
+
+func (m model) handleConfirmKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.pending == nil || key.Type == tea.KeyEsc {
+		return m.closeConfirmation(), tea.ClearScreen
+	}
+	if !m.pending.requiresJobName() {
 		switch key.String() {
 		case "y":
-			action := *m.pending
-			if m.confirmBackMode == 0 && action.Target != actionTargetPipeline {
-				m.confirmBackMode = modeDetail
-			}
-			m.mode = m.confirmBackMode
-			m.pending = nil
-			m.confirmText = ""
-			m.actionInFlight = true
-			m.actionRequest++
-			return m, runActionCmd(m.provider, m.repo, action, m.actionRequest)
-		case "n", "q", "esc":
-			action := *m.pending
-			m.pending = nil
-			if m.confirmBackMode == 0 && action.Target != actionTargetPipeline {
-				m.confirmBackMode = modeJobs
-			}
-			m.mode = m.confirmBackMode
-			return m, tea.ClearScreen
+			return m.submitAction()
+		case "n", "q":
+			return m.closeConfirmation(), tea.ClearScreen
 		}
 		return m, nil
 	}
 
 	switch key.Type {
-	case tea.KeyEsc:
-		m.pending = nil
-		if m.confirmBackMode == 0 {
-			m.confirmBackMode = modeJobs
-		}
-		m.mode = m.confirmBackMode
-		return m, tea.ClearScreen
 	case tea.KeyBackspace, tea.KeyCtrlH:
 		if len(m.confirmText) > 0 {
 			runes := []rune(m.confirmText)
@@ -813,20 +801,11 @@ func (m model) handleConfirmKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.confirmText += key.String()
 	case tea.KeyEnter:
 		if m.confirmText != m.pending.Job.Name {
-			m.message = "confirmation did not match"
+			m.confirmError = "confirmation did not match"
 			m.confirmText = ""
 			return m, nil
 		}
-		action := *m.pending
-		if m.confirmBackMode == 0 {
-			m.confirmBackMode = modeDetail
-		}
-		m.mode = m.confirmBackMode
-		m.pending = nil
-		m.confirmText = ""
-		m.actionInFlight = true
-		m.actionRequest++
-		return m, runActionCmd(m.provider, m.repo, action, m.actionRequest)
+		return m.submitAction()
 	}
 	return m, nil
 }
