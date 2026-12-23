@@ -194,8 +194,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.message = fmt.Sprintf("Pipeline #%d %s", action.PipelineID, status)
 			return m, nil
 		}
-		m.message = fmt.Sprintf("%s sent for %s", action.Verb, action.Job.Name)
 		if !m.watchesDetail(action.PipelineID) {
+			m.message = fmt.Sprintf("%s sent for %s", action.Verb, action.Job.Name)
 			return m, nil
 		}
 		m = m.setDetailLoading(action.PipelineID)

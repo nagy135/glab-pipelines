@@ -37,6 +37,29 @@ func typeJobText(m *model, text string) {
 	}
 }
 
+func TestJobStartKeepsDetailRowsInPlace(t *testing.T) {
+	m := deploymentModel()
+	webRow := func() int {
+		for i, line := range strings.Split(ansi.Strip(m.View()), "\n") {
+			if strings.Contains(line, "prod-web") {
+				return i
+			}
+		}
+		t.Fatal("prod-web is missing from pipeline details")
+		return -1
+	}
+
+	before := webRow()
+	typeJobText(&m, "Sprod-api")
+	sendActionInput(&m, tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd := sendActionInput(&m, actionMsg{requestID: m.nextRequestID}); cmd == nil {
+		t.Fatal("successful start should refresh pipeline details")
+	}
+	if got := webRow(); got != before {
+		t.Fatalf("prod-web moved from row %d to %d before the refresh", before, got)
+	}
+}
+
 func TestBackToBackProductionDeployments(t *testing.T) {
 	dir := t.TempDir()
 	script := `#!/bin/sh
